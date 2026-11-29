@@ -47,7 +47,7 @@ test('allows retry immediately after a local configuration error without a provi
   expect(calls).toBe(2)
 })
 
-test('changes sort, fuel and fill amount locally without another API request', async () => {
+test('changes sort and fuel locally and links to the separate calculator', async () => {
   const fetchMock = vi.fn(async (url: string) => Response.json(
     String(url).startsWith('/api/locations') ? { locations: [location] } : result))
   vi.stubGlobal('fetch', fetchMock)
@@ -61,11 +61,8 @@ test('changes sort, fuel and fill amount locally without another API request', a
   expect(within(table).getAllByRole('row')[1].textContent).toContain('Nahe Tankstelle')
   await user.selectOptions(screen.getByLabelText('Kraftstoff'), 'diesel')
   expect(screen.getByRole('heading', { name: 'Preisvergleich · Diesel' })).toBeTruthy()
-  await user.click(screen.getByText('Tankkosten berechnen'))
-  fireEvent.change(screen.getByLabelText('Tankmenge in Litern'), { target: { value: '35,5' } })
-  expect(table.textContent).toContain('56,80')
-  fireEvent.change(screen.getByLabelText('Tankmenge in Litern'), { target: { value: '' } })
-  expect(screen.getByText(/Bitte gib eine gültige Tankmenge ein/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Tankkosten, Reichweite und Fahrtkosten/ }).getAttribute('href')).toBe('#calculator')
+  expect(screen.queryByLabelText('Tankmenge in Litern')).toBeNull()
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
 

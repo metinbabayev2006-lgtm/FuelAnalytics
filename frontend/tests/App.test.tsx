@@ -72,3 +72,17 @@ test('history sources preserve their filters when switching and follow direct ha
   expect(screen.queryByRole('button', { name: 'LPG-Statistik laden' })).toBeNull()
   expect(request.mock.calls.every(([url]) => String(url).startsWith('/api/'))).toBe(true)
 })
+
+test('third page keeps calculator inputs when switching workspaces', async () => {
+  window.history.replaceState({}, '', '/#calculator')
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ status: 'UP', application: 'FuelAnalytics' })))
+  render(<App />)
+  const user = userEvent.setup()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tankkosten & Reichweite')
+  await user.clear(screen.getByRole('textbox', { name: /Durchschnittsverbrauch/ }))
+  await user.type(screen.getByRole('textbox', { name: /Durchschnittsverbrauch/ }), '8')
+  await user.click(screen.getByRole('link', { name: 'Tankstellen', exact: true }))
+  expect(screen.queryByRole('textbox', { name: /Durchschnittsverbrauch/ })).toBeNull()
+  await user.click(screen.getByRole('link', { name: 'Kosten & Reichweite', exact: true }))
+  expect((screen.getByRole('textbox', { name: /Durchschnittsverbrauch/ }) as HTMLInputElement).value).toBe('8')
+})

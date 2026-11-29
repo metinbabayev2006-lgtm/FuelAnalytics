@@ -4,9 +4,8 @@ import { validEnergyResult } from './energyTypes'
 import type { EnergyKind, EnergyResult } from './energyTypes'
 import { StationsMap } from './StationsMap'
 import { PriceSummary } from './PriceSummary'
-import { StationFillCost, TankCalculator } from './TankCalculator'
+import type { PriceContext } from './DrivingCalculator'
 import { summarizePrices } from './priceStatistics'
-import { fillCostCents, parseTankVolume } from './tankCosts'
 import { Icon } from './Icon'
 import { LocationPicker } from './LocationPicker'
 import { locationLabel } from './location'
@@ -45,7 +44,7 @@ function validResult(value: unknown): value is Result {
   })
 }
 
-export function LiveSearch() {
+export function LiveSearch({ onPricesChange }: { onPricesChange?: (prices: PriceContext | null) => void }) {
   const [demo, setDemo] = useState(false)
   return <>
     <details className={`demo-mode-panel${demo ? ' active' : ''}`}><summary>{demo ? 'Beispielmodus aktiv · fiktive Preise' : 'Mit Beispieldaten ausprobieren'}</summary><div className="demo-content">
@@ -53,16 +52,15 @@ export function LiveSearch() {
         <p>{demo ? 'Alle Tankstellen und Preise sind fiktiv. Es werden keine Live-Preise abgerufen.' : 'Teste Liste, Karte und Preisverlauf mit fiktiven Tankstellen – ohne Preisabfrage.'}</p></div>
       <button type="button" aria-pressed={demo} onClick={() => setDemo(value => !value)}>{demo ? 'Zur echten Suche wechseln' : 'Vorführmodus starten'}</button>
     </div></details>
-    <SearchWorkspace key={demo ? 'demo' : 'live'} demo={demo} />
+    <SearchWorkspace key={demo ? 'demo' : 'live'} demo={demo} onPricesChange={onPricesChange} />
   </>
 }
 
-function SearchWorkspace({ demo }: { demo: boolean }) {
+function SearchWorkspace({ demo, onPricesChange }: { demo: boolean; onPricesChange?: (prices: PriceContext | null) => void }) {
   const [fuel, setFuel] = useState<Fuel>('e10')
   const [energy, setEnergy] = useState<EnergyKind | null>(null)
   const [energyResult, setEnergyResult] = useState<(EnergyResult & { center: Location; radiusKm: number; searchLabel: string }) | null>(null)
   const [sort, setSort] = useState('price')
-  const [tankAmount, setTankAmount] = useState('40')
   const [historyStationId, setHistoryStationId] = useState<string | null>(null)
   const [result, setResult] = useState<SearchResult | null>(() => demo ? createDemoResult() : null)
   const [location, setLocation] = useState<Location | null>(null)
@@ -162,8 +160,9 @@ function SearchWorkspace({ demo }: { demo: boolean }) {
 
   const comparison = useMemo(() => summarizePrices(result?.stations ?? [], fuel), [result, fuel])
   const historyStations = useMemo(() => result?.stations.map(entry => entry.station) ?? [], [result])
-  const tankVolume = parseTankVolume(tankAmount)
-  const cheapestFill = comparison ? fillCostCents(comparison.min, tankVolume) : null
+  useEffect(() => {
+    onPricesChange?.(comparison && result ? { min: comparison.min, max: comparison.max, fuel: fuels[fuel], demo, observedAt: result.observedAt } : null)
+  }, [comparison, result, fuel, demo, onPricesChange])
 
   return <section className="live-card" aria-labelledby="live-title">
     <div className="search-panel" id="search-panel">
@@ -220,7 +219,7 @@ function SearchWorkspace({ demo }: { demo: boolean }) {
       {(loading || error) && <p className="loading">Die angezeigten Ergebnisse stammen weiterhin vom oben genannten Datenstand.</p>}
       {result.rejectedStations > 0 && <p className="loading">{result.rejectedStations} ungültige Datensätze wurden verworfen.</p>}
       <PriceSummary entries={result.stations} fuel={fuel} />
-      <details className="optional-panel"><summary>Tankkosten berechnen</summary><TankCalculator value={tankAmount} onChange={setTankAmount} minimumPrice={comparison?.min ?? null} maximumPrice={comparison?.max ?? null} /></details>
+      <p className="calculator-link"><a href="#calculator">Tankkosten, Reichweite und Fahrtkosten berechnen <Icon name="arrow" /></a></p>
       <label className="favorite-filter"><input type="checkbox" checked={favoritesOnly} onChange={event => setFavoritesOnly(event.target.checked)} />Nur Favoriten in Liste und Karte anzeigen</label>
       {favorites.message && <p role="status">{favorites.message}</p>}
       <p className="last-checked">Entfernungen sind Luftlinien. {demo ? 'Beispieldaten: keine echten Routen.' : 'Routen öffnen in Google Maps.'}</p>
@@ -238,7 +237,7 @@ function SearchWorkspace({ demo }: { demo: boolean }) {
               <button className="history-button" aria-pressed={historyStationId === entry.station.id} onClick={() => setHistoryStationId(entry.station.id)}><Icon name="chart" />Preisverlauf ansehen<span className="sr-only">: {entry.station.name}</span><Icon name="arrow" /></button>
               <div className="station-actions"><RouteLink station={entry.station} demo={demo} /><button type="button" className="favorite-button" aria-pressed={favorites.favorites.some(item => item.id === entry.station.id)} onClick={() => favorites.toggle(entry.station)} aria-label={`Favorit: ${entry.station.name}`}>{favorites.favorites.some(item => item.id === entry.station.id) ? '★ Gemerkt' : '☆ Merken'}</button></div></td>
             <td className="station-distance">{distanceFormat.format(entry.distanceKm)} km</td>
-            <td className="station-price">{entry.prices[fuel] !== undefined ? priceFormat.format(entry.prices[fuel]!) : 'Nicht verfügbar'}<StationFillCost price={entry.open ? entry.prices[fuel] : undefined} volume={tankVolume} cheapestCents={cheapestFill} /></td>
+            <td className="station-price">{entry.prices[fuel] !== undefined ? priceFormat.format(entry.prices[fuel]!) : 'Nicht verfügbar'}</td>
           </tr>)}</tbody>
         </table>
       </div>}</section><StationsMap entries={entries} fuel={fuel} center={result.center} radiusKm={result.radiusKm} observedAt={result.observedAt} demo={demo} /></div>

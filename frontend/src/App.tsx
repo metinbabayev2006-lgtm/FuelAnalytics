@@ -3,22 +3,27 @@ import './App.css'
 import { LiveSearch } from './LiveSearch'
 import { Icon } from './Icon'
 import { SavedHistory } from './SavedHistory'
+import { DrivingCalculator } from './DrivingCalculator'
+import type { PriceContext } from './DrivingCalculator'
 
 type ConnectionState = 'loading' | 'connected' | 'error'
-type View = 'search' | 'history'
+type View = 'search' | 'history' | 'calculator'
 function viewForHash(hash: string): View {
+  if (hash === '#calculator') return 'calculator'
   return ['#saved-history', '#history-monthly', '#lpg-statistics'].includes(hash) ? 'history' : 'search'
 }
 const pages = {
+  calculator: { title: 'Tankkosten & Reichweite', description: 'Deinen Verbrauch eintragen, Tankkosten vergleichen und die nächste Fahrt planen.' },
   search: { title: 'Tankstellen in deiner Nähe', description: 'Ort auswählen, Preise vergleichen und die passende Tankstelle finden.' },
   history: { title: 'Preisverläufe vergleichen', description: 'Eigene Messungen, historische Monatswerte und LPG-Durchschnittspreise für Deutschland.' },
 }
 
 
 function App() {
+  const [prices, setPrices] = useState<PriceContext | null>(null)
   const [view, setView] = useState<View>(() => viewForHash(window.location.hash))
   useEffect(() => {
-    const navigate = () => { if (['#search-panel', '#results', '#history-area', '#saved-history', '#history-monthly', '#lpg-statistics'].includes(window.location.hash)) { setView(viewForHash(window.location.hash)); window.scrollTo(0, 0) } }
+    const navigate = () => { if (['#calculator', '#search-panel', '#results', '#history-area', '#saved-history', '#history-monthly', '#lpg-statistics'].includes(window.location.hash)) { setView(viewForHash(window.location.hash)); window.scrollTo(0, 0) } }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
@@ -83,6 +88,7 @@ function App() {
           <nav className="main-nav" aria-label="Hauptnavigation">
             <a href="#search-panel" aria-current={view === 'search' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('search', '#search-panel') }}><Icon name="search" />Tankstellen</a>
             <a href="#saved-history" aria-current={view === 'history' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('history', '#saved-history') }}><Icon name="chart" />Preisverlauf</a>
+            <a href="#calculator" aria-current={view === 'calculator' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('calculator', '#calculator') }}><Icon name="fuel" />Kosten & Reichweite</a>
           </nav>
           <a className={'connection-pill ' + connection} href="#system-status" onClick={() => setStatusExpanded(true)}>
             <span />{connection === 'connected' ? 'Verbunden' : connection === 'loading' ? 'Verbinde …' : 'Nicht verbunden'}
@@ -92,8 +98,9 @@ function App() {
       <main className="app" id="main-content">
         <div className="page-heading"><h1>{pages[view].title}</h1><p>{pages[view].description}</p></div>
         {/* Keep each workspace mounted so navigation preserves searches, selections and API cooldowns. */}
-        <div className="page-view" hidden={view !== 'search'}><LiveSearch /></div>
+        <div className="page-view" hidden={view !== 'search'}><LiveSearch onPricesChange={setPrices} /></div>
         <div className="page-view" hidden={view !== 'history'}><SavedHistory /></div>
+        <div className="page-view" hidden={view !== 'calculator'}><DrivingCalculator prices={prices} /></div>
         <details className="system-details" id="system-status" open={statusExpanded} onToggle={event => setStatusExpanded(event.currentTarget.open)}>
           <summary>Verbindungsdetails</summary>
           <section className="connection-card" aria-labelledby="connection-title">
