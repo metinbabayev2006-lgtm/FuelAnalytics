@@ -5,25 +5,33 @@ import { Icon } from './Icon'
 import { SavedHistory } from './SavedHistory'
 import { DrivingCalculator } from './DrivingCalculator'
 import type { PriceContext } from './DrivingCalculator'
+import { AnnualCalculator } from './AnnualCalculator'
+import type { AnnualResult } from './AnnualCalculator'
+import { TaxBreakdown } from './TaxBreakdown'
 
 type ConnectionState = 'loading' | 'connected' | 'error'
-type View = 'search' | 'history' | 'calculator'
+type View = 'search' | 'history' | 'calculator' | 'annual' | 'taxes'
 function viewForHash(hash: string): View {
   if (hash === '#calculator') return 'calculator'
+  if (hash === '#annual-calculator') return 'annual'
+  if (hash === '#taxes') return 'taxes'
   return ['#saved-history', '#history-monthly', '#lpg-statistics'].includes(hash) ? 'history' : 'search'
 }
 const pages = {
   calculator: { title: 'Tankkosten & Reichweite', description: 'Deinen Verbrauch eintragen, Tankkosten vergleichen und die nächste Fahrt planen.' },
   search: { title: 'Tankstellen in deiner Nähe', description: 'Ort auswählen, Preise vergleichen und die passende Tankstelle finden.' },
   history: { title: 'Preisverläufe vergleichen', description: 'Eigene Messungen, historische Monatswerte und LPG-Durchschnittspreise für Deutschland.' },
+  annual: { title: 'Jahresrechner', description: 'Tankungen Monat für Monat eintragen und die Kosten für das ganze Jahr berechnen.' },
+  taxes: { title: 'Steuern & Abgaben', description: 'Wie viel vom Spritpreis geht an den Staat, und was bleibt für Einkauf, Transport und Tankstelle?' },
 }
 
 
 function App() {
   const [prices, setPrices] = useState<PriceContext | null>(null)
+  const [annual, setAnnual] = useState<AnnualResult | null>(null)
   const [view, setView] = useState<View>(() => viewForHash(window.location.hash))
   useEffect(() => {
-    const navigate = () => { if (['#calculator', '#search-panel', '#results', '#history-area', '#saved-history', '#history-monthly', '#lpg-statistics'].includes(window.location.hash)) { setView(viewForHash(window.location.hash)); window.scrollTo(0, 0) } }
+    const navigate = () => { if (['#calculator', '#annual-calculator', '#taxes', '#search-panel', '#results', '#history-area', '#saved-history', '#history-monthly', '#lpg-statistics'].includes(window.location.hash)) { setView(viewForHash(window.location.hash)); window.scrollTo(0, 0) } }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
@@ -89,6 +97,8 @@ function App() {
             <a href="#search-panel" aria-current={view === 'search' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('search', '#search-panel') }}><Icon name="search" />Tankstellen</a>
             <a href="#saved-history" aria-current={view === 'history' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('history', '#saved-history') }}><Icon name="chart" />Preisverlauf</a>
             <a href="#calculator" aria-current={view === 'calculator' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('calculator', '#calculator') }}><Icon name="fuel" />Kosten & Reichweite</a>
+            <a href="#annual-calculator" aria-current={view === 'annual' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('annual', '#annual-calculator') }}><Icon name="calculator" />Jahresrechner</a>
+            <a href="#taxes" aria-current={view === 'taxes' ? 'page' : undefined} onClick={event => { event.preventDefault(); selectPage('taxes', '#taxes') }}><Icon name="percent" />Steuern & Abgaben</a>
           </nav>
           <a className={'connection-pill ' + connection} href="#system-status" onClick={() => setStatusExpanded(true)}>
             <span />{connection === 'connected' ? 'Verbunden' : connection === 'loading' ? 'Verbinde …' : 'Nicht verbunden'}
@@ -101,6 +111,8 @@ function App() {
         <div className="page-view" hidden={view !== 'search'}><LiveSearch onPricesChange={setPrices} /></div>
         <div className="page-view" hidden={view !== 'history'}><SavedHistory /></div>
         <div className="page-view" hidden={view !== 'calculator'}><DrivingCalculator prices={prices} /></div>
+        <div className="page-view" hidden={view !== 'annual'}><AnnualCalculator onResult={setAnnual} onShowTaxes={() => selectPage('taxes', '#taxes')} /></div>
+        <div className="page-view" hidden={view !== 'taxes'}><TaxBreakdown annual={annual} /></div>
         <details className="system-details" id="system-status" open={statusExpanded} onToggle={event => setStatusExpanded(event.currentTarget.open)}>
           <summary>Verbindungsdetails</summary>
           <section className="connection-card" aria-labelledby="connection-title">
